@@ -45,9 +45,9 @@ export interface UseEndorsementQualifiersResult {
  */
 export interface UseEndorsementStatusOptions {
   /** Current user id (the user who may have authored the endorsement). */
-  endorserUserId?: number;
+  endorserUser?: number;
   /** Target user id (the user being endorsed). */
-  endorsedUserId?: number;
+  endorsedUser?: number;
   /** When false, disables the status query. Defaults to enabled. */
   enabled?: boolean;
   /** Includes `endorserAuthor` payload when supported by the API. */
@@ -75,7 +75,7 @@ export interface UseEndorsementStatusResult {
   /** Combined query/mutation error, if any. */
   error: Error | null;
   /**
-   * Creates an endorsement from `endorserUserId` to `endorsedUserId`.
+   * Creates an endorsement from `endorserUser` to `endorsedUser`.
    *
    * @param qualifier Optional qualifier code.
    * @param anecdote Optional anecdote.
@@ -132,8 +132,7 @@ export function useEndorsements({
         return EndorsementService.getEndorsements({ nextUrl });
       }
 
-      const filters =
-        direction === 'given' ? { endorserUserId: userId } : { endorsedUserId: userId };
+      const filters = direction === 'given' ? { endorserUser: userId } : { endorsedUser: userId };
 
       return EndorsementService.getEndorsements({
         ...filters,
@@ -200,7 +199,7 @@ export async function fetchTopEndorsements(
       nextUrl
         ? { nextUrl }
         : {
-            endorsedUserId,
+            endorsedUser: endorsedUserId,
             includeEndorserAuthor,
           }
     );
@@ -246,23 +245,25 @@ export function useEndorsementQualifiers(): UseEndorsementQualifiersResult {
 export function useEndorsementStatus(
   options: UseEndorsementStatusOptions
 ): UseEndorsementStatusResult {
-  const endorserUserId = options.endorserUserId;
-  const endorsedUserId = options.endorsedUserId;
-  const isEnabled = options.enabled !== false && !!endorserUserId && !!endorsedUserId;
+  const endorserUser = options.endorserUser;
+  const endorsedUser = options.endorsedUser;
+  const includeEndorserAuthor = options.includeEndorserAuthor ?? false;
+  const isEnabled = options.enabled !== false && !!endorserUser && !!endorsedUser;
   const queryClient = useQueryClient();
-  const queryKey = ['endorsementStatus', endorserUserId, endorsedUserId];
+  const queryKey = ['endorsementStatus', endorserUser, endorsedUser, includeEndorserAuthor];
+  const baseStatusQueryKey = ['endorsementStatus', endorserUser, endorsedUser];
 
   const statusQuery = useQuery({
     queryKey,
     queryFn: async () => {
-      if (!endorserUserId || !endorsedUserId) {
+      if (!endorserUser || !endorsedUser) {
         throw new Error('Endorser and endorsed user ids are required');
       }
 
       const response = await EndorsementService.getEndorsements({
-        endorserUserId,
-        endorsedUserId,
-        includeEndorserAuthor: options.includeEndorserAuthor,
+        endorserUser,
+        endorsedUser,
+        includeEndorserAuthor,
       });
 
       const [endorsement] = response.results;
@@ -273,19 +274,15 @@ export function useEndorsementStatus(
 
   const endorseMutation = useMutation({
     mutationFn: async ({ qualifier, anecdote }: { qualifier?: string; anecdote?: string }) => {
-      if (!endorsedUserId) {
+      if (!endorsedUser) {
         throw new Error('Endorsed user id is required');
       }
 
-      return EndorsementService.endorse(
-        endorsedUserId,
-        qualifier,
-        anecdote,
-        options.includeEndorserAuthor
-      );
+      return EndorsementService.endorse(endorsedUser, qualifier, anecdote, includeEndorserAuthor);
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey: baseStatusQueryKey });
       await queryClient.invalidateQueries({ queryKey: [ENDORSEMENTS_QUERY_KEY] });
     },
   });
@@ -302,11 +299,12 @@ export function useEndorsementStatus(
         endorsementId,
         qualifier,
         anecdote,
-        options.includeEndorserAuthor
+        includeEndorserAuthor
       );
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey: baseStatusQueryKey });
       await queryClient.invalidateQueries({ queryKey: [ENDORSEMENTS_QUERY_KEY] });
     },
   });
@@ -323,6 +321,7 @@ export function useEndorsementStatus(
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey });
+      await queryClient.invalidateQueries({ queryKey: baseStatusQueryKey });
       await queryClient.invalidateQueries({ queryKey: [ENDORSEMENTS_QUERY_KEY] });
     },
   });

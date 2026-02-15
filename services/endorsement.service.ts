@@ -25,8 +25,8 @@ export interface EndorsementAuthor {
  */
 export interface EndorsementRecord {
   id: number;
-  endorserUserId: number;
-  endorsedUserId: number;
+  endorserUser: number;
+  endorsedUser: number;
   isReciprocal: boolean;
   qualifier?: string;
   anecdote?: string;
@@ -50,8 +50,8 @@ export interface EndorsementsResponse {
  * Parameters used to query endorsements.
  */
 export interface GetEndorsementsParams {
-  endorserUserId?: number;
-  endorsedUserId?: number;
+  endorserUser?: number;
+  endorsedUser?: number;
   includeEndorserAuthor?: boolean;
   /**
    * Absolute pagination URL from a previous `EndorsementsResponse.next` value.
@@ -109,7 +109,7 @@ export class EndorsementService {
   /**
    * Creates a new endorsement for the target user.
    *
-   * @param endorsedUserId Target user id being endorsed.
+   * @param endorsedUser Target user id being endorsed.
    * @param qualifier Optional qualifier code.
    * @param anecdote Optional supporting anecdote text.
    * @param includeEndorserAuthor When true, includes expanded endorser author payload.
@@ -117,7 +117,7 @@ export class EndorsementService {
    * @throws {ApiError | Error} When the request fails.
    */
   static async endorse(
-    endorsedUserId: number,
+    endorsedUser: number,
     qualifier?: string,
     anecdote?: string,
     includeEndorserAuthor?: boolean
@@ -125,7 +125,7 @@ export class EndorsementService {
     const searchParams = this.getSearchParams({ includeEndorserAuthor });
     const path = `${this.BASE_PATH}/${searchParams}`;
     const response = await ApiClient.post(path, {
-      endorsed_user_id: endorsedUserId,
+      endorsed_user: endorsedUser,
       qualifier,
       anecdote,
     });

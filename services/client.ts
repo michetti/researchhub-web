@@ -219,7 +219,16 @@ export class ApiClient {
         throw new ApiError(errorData.message || 'Request failed', response.status, errorData);
       }
 
-      return response.json();
+      // DELETE endpoints commonly return 204 No Content.
+      if (response.status === 204 || response.status === 205) {
+        return undefined as T;
+      }
+
+      try {
+        return await response.json();
+      } catch {
+        return undefined as T;
+      }
     } catch (error) {
       console.error('API request failed:', error);
       throw error;
