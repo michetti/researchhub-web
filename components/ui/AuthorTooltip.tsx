@@ -11,6 +11,7 @@ import { InfoIcon } from 'lucide-react';
 import { SocialIcon } from '@/components/ui/SocialIcon';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
 import { colors } from '@/app/styles/colors';
+import { AuthorEndorsers } from '@/components/ui/AuthorEndorsers';
 
 interface AuthorTooltipProps {
   authorId?: number;
@@ -281,8 +282,11 @@ export const AuthorTooltip: React.FC<AuthorTooltipProps> = ({
           <div className="mt-3 text-left">
             <div className="text-xs text-gray-500 uppercase font-medium mb-1">Education</div>
             <ul className="space-y-1">
-              {userData.authorProfile.education.map((edu) => (
-                <li key={edu.id} className="text-sm text-gray-700">
+              {userData.authorProfile.education.map((edu, index) => (
+                <li
+                  key={`${userData.authorProfile!.id}-edu-${index}`}
+                  className="text-sm text-gray-700"
+                >
                   {edu.summary || `${edu.degree?.label} in ${edu.major}, ${edu.name}`}
                 </li>
               ))}
@@ -358,6 +362,15 @@ export const AuthorTooltip: React.FC<AuthorTooltipProps> = ({
               </svg>
             }
             label="ORCID"
+          />
+        </div>
+
+        <div className="mt-3 border-t pt-3">
+          <AuthorEndorsers
+            userId={userData.authorProfile.userId}
+            authorId={userData.authorProfile.id}
+            disableTooltip={true}
+            className="flex items-center justify-center"
           />
         </div>
       </div>
