@@ -30,7 +30,7 @@ export interface EndorsementRecord {
   isReciprocal: boolean;
   qualifier?: string;
   anecdote?: string;
-  authorityScore: number;
+  endorserInDegree: number;
   createdDate: string;
   updatedDate: string;
   endorserAuthor?: EndorsementAuthor;
