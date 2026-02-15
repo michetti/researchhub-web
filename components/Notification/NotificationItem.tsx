@@ -9,6 +9,7 @@ import {
   getRSCAmountFromNotification,
 } from './lib/formatNotification';
 import { Avatar } from '@/components/ui/Avatar';
+import { Badge } from '@/components/ui/Badge';
 import { Icon } from '@/components/ui/icons/Icon';
 import clsx from 'clsx';
 import { TopicAndJournalBadge } from '@/components/ui/TopicAndJournalBadge';
@@ -16,9 +17,54 @@ import { ChevronRight } from 'lucide-react';
 import { CurrencyBadge } from '@/components/ui/CurrencyBadge';
 import { useExchangeRate } from '@/contexts/ExchangeRateContext';
 import { useRouter } from 'next/navigation';
+import { useEndorsementQualifiers } from '@/hooks/useEndorsements';
+import { ENDORSEMENT_QUALIFIER_LABELS } from '@/utils/endorsementQualifiers';
 
 interface NotificationItemProps {
   notification: Notification;
+}
+
+interface EndorsementDetailsProps {
+  qualifier?: string;
+  anecdote?: string;
+}
+
+function EndorsementDetails({ qualifier, anecdote }: EndorsementDetailsProps) {
+  const { qualifiers: availableQualifiers } = useEndorsementQualifiers();
+  const trimmedAnecdote = anecdote?.trim();
+  const hasQualifier = !!qualifier;
+
+  if (!trimmedAnecdote && !hasQualifier) {
+    return null;
+  }
+
+  const qualifierLabelMap =
+    availableQualifiers.length > 0
+      ? availableQualifiers.reduce(
+          (acc, qualifier) => {
+            acc[qualifier.code] = qualifier.label;
+            return acc;
+          },
+          {} as Record<string, string>
+        )
+      : ENDORSEMENT_QUALIFIER_LABELS;
+
+  return (
+    <div className="mt-2 space-y-2">
+      {trimmedAnecdote && (
+        <div className="text-xs text-gray-700 bg-gray-50 border border-gray-200 rounded-md px-2 py-1.5 line-clamp-2 break-words">
+          {trimmedAnecdote}
+        </div>
+      )}
+      {hasQualifier && qualifier && (
+        <div className="flex flex-wrap gap-1.5">
+          <Badge variant="default" size="xs">
+            {qualifierLabelMap[qualifier] || qualifier}
+          </Badge>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function NotificationItem({ notification }: NotificationItemProps) {
@@ -29,6 +75,9 @@ export function NotificationItem({ notification }: NotificationItemProps) {
   const formattedNavigationUrl = formatNavigationUrl(notification);
   const hasNavigationUrl = !!formattedNavigationUrl && formattedNavigationUrl.trim() !== '';
   const rscAmount = getRSCAmountFromNotification(notification);
+  const isEndorsementReceived = notification.type === 'ENDORSEMENT_RECEIVED';
+  const endorserName = notification.actionUser?.fullName || 'Someone';
+  const endorserAuthorId = notification.actionUser?.authorProfile?.id;
 
   const hubDetails = getHubDetailsFromNotification(notification);
 
@@ -92,7 +141,30 @@ export function NotificationItem({ notification }: NotificationItemProps) {
           </div>
         )}
       </div>
-      <div className="text-sm font-medium text-gray-900">{message}</div>
+      {isEndorsementReceived ? (
+        <div className="text-sm text-gray-900">
+          {endorserAuthorId ? (
+            <Link
+              href={`/author/${endorserAuthorId}`}
+              className="font-semibold hover:text-blue-600"
+              onClick={(event) => event.stopPropagation()}
+            >
+              {endorserName}
+            </Link>
+          ) : (
+            <span className="font-semibold">{endorserName}</span>
+          )}
+          <span className="text-gray-600"> endorsed you</span>
+        </div>
+      ) : (
+        <div className="text-sm font-medium text-gray-900">{message}</div>
+      )}
+      {isEndorsementReceived && (
+        <EndorsementDetails
+          qualifier={notification.extra?.qualifier}
+          anecdote={notification.extra?.anecdote}
+        />
+      )}
       <div className="text-xs text-gray-500 mt-1">
         {formatTimestamp(notification.createdDate.toISOString())}
       </div>

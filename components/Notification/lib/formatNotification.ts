@@ -119,6 +119,10 @@ const NOTIFICATION_TYPE_MAP: Record<string, NotificationTypeInfo> = {
     icon: 'fund',
     useAvatar: true,
   },
+  ENDORSEMENT_RECEIVED: {
+    icon: 'verify2',
+    useAvatar: true,
+  },
 };
 
 export function getNotificationInfo(notification: Notification): NotificationTypeInfo {
@@ -335,6 +339,9 @@ export function formatNotificationMessage(
 
     case 'PREREGISTRATION_UPDATE':
       return `${userName} made an update to "${truncatedTitle}"`;
+
+    case 'ENDORSEMENT_RECEIVED':
+      return `${userName} endorsed you`;
 
     default:
       console.warn(`Unhandled notification type: ${type}`);
