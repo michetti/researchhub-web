@@ -165,6 +165,7 @@ export interface AuthorSummaryStats {
   peerReviewCount: number;
   upvotesReceived: number;
   amountFunded: number;
+  endorsementsCount: number;
 }
 
 export const transformAuthorSummaryStats = createTransformer<any, AuthorSummaryStats>((raw) => {
@@ -177,6 +178,7 @@ export const transformAuthorSummaryStats = createTransformer<any, AuthorSummaryS
       amountFunded: 0,
       openAccessPct: 0,
       peerReviewCount: 0,
+      endorsementsCount: 0,
     };
   }
 
@@ -188,5 +190,6 @@ export const transformAuthorSummaryStats = createTransformer<any, AuthorSummaryS
     amountFunded: raw.summary_stats.amount_funded || 0,
     openAccessPct: Math.round((raw.summary_stats.open_access_pct || 0) * 100),
     peerReviewCount: raw.summary_stats.peer_review_count || 0,
+    endorsementsCount: raw.summary_stats.endorsements_count || 0,
   };
 });

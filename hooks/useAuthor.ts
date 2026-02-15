@@ -6,6 +6,7 @@ import { Achievement } from '@/types/authorProfile';
 import { AuthorSummaryStats } from '@/types/authorProfile';
 import { UserService } from '@/services/user.service';
 import { UserDetailsForModerator } from '@/types/user';
+import { useQuery } from '@tanstack/react-query';
 
 interface UseUpdateAuthorProfileImageState {
   isLoading: boolean;
@@ -174,35 +175,31 @@ type FetchAuthorSummaryStatsFn = () => Promise<void>;
 type UseAuthorSummaryStatsReturn = [UseAuthorSummaryStatsState, FetchAuthorSummaryStatsFn];
 
 export function useAuthorSummaryStats(authorId: number | null): UseAuthorSummaryStatsReturn {
-  const [summaryStats, setSummaryStats] = useState<AuthorSummaryStats | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const query = useQuery({
+    queryKey: ['authorSummaryStats', authorId],
+    queryFn: async () => {
+      if (!authorId) {
+        throw new Error('Author ID is required');
+      }
+      return AuthorService.getAuthorSummaryStats(authorId);
+    },
+    enabled: !!authorId,
+  });
 
-  const fetchAuthorSummaryStats = useCallback(async () => {
-    if (!authorId) {
-      setSummaryStats(null);
-      setError('Author ID is required');
-      return;
+  const refetch = async () => {
+    if (authorId) {
+      await query.refetch();
     }
+  };
 
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await AuthorService.getAuthorSummaryStats(authorId);
-      setSummaryStats(data);
-    } catch (err: any) {
-      setError(err?.message || 'Failed to fetch author summary stats');
-      setSummaryStats(null);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [authorId]);
-
-  useEffect(() => {
-    fetchAuthorSummaryStats();
-  }, [authorId, fetchAuthorSummaryStats]);
-
-  return [{ summaryStats, isLoading, error }, fetchAuthorSummaryStats];
+  return [
+    {
+      summaryStats: query.data ?? null,
+      isLoading: query.isPending || query.isFetching,
+      error: query.error ? (query.error as Error).message : null,
+    },
+    refetch,
+  ];
 }
 
 interface UseUserDetailsForModeratorState {
