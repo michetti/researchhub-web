@@ -220,15 +220,11 @@ export class ApiClient {
       }
 
       // DELETE endpoints commonly return 204 No Content.
-      if (response.status === 204 || response.status === 205) {
+      if (response.status === 204) {
         return undefined as T;
       }
 
-      try {
-        return await response.json();
-      } catch {
-        return undefined as T;
-      }
+      return await response.json();
     } catch (error) {
       console.error('API request failed:', error);
       throw error;
