@@ -28,25 +28,8 @@ export type NetworkLink = d3.SimulationLinkDatum<NetworkNode> & {
   isReciprocal: boolean;
 };
 
-const AVATAR_BG_COLORS = [
-  '#e0f2fe',
-  '#dcfce7',
-  '#fef9c3',
-  '#ffedd5',
-  '#ffe4e6',
-  '#e0e7ff',
-  '#cffafe',
-];
-
-const AVATAR_TEXT_COLORS = [
-  '#0f172a',
-  '#166534',
-  '#92400e',
-  '#9a3412',
-  '#9f1239',
-  '#1e1b4b',
-  '#155e75',
-];
+const AVATAR_BG_COLOR = '#ffffff';
+const AVATAR_TEXT_COLOR = '#374151';
 
 const MAX_TOOLTIP_ANECDOTE_LENGTH = 140;
 
@@ -59,14 +42,6 @@ const getInitials = (name: string) => {
   if (parts.length === 0) return '?';
   if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
   return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-};
-
-const getColorIndex = (value: string) => {
-  let hash = 0;
-  for (let i = 0; i < value.length; i += 1) {
-    hash = value.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return Math.abs(hash) % AVATAR_BG_COLORS.length;
 };
 
 const getDisplayName = (
@@ -101,8 +76,6 @@ const createNetworkNode = ({
   profileUrl: string;
   imageUrl?: string | null;
 }): NetworkNode => {
-  const colorIndex = getColorIndex(label);
-
   return {
     id: `author-${authorId}`,
     authorId,
@@ -116,8 +89,8 @@ const createNetworkNode = ({
     profileUrl,
     imageUrl: imageUrl || null,
     initials: getInitials(label),
-    placeholderColor: AVATAR_BG_COLORS[colorIndex],
-    placeholderTextColor: AVATAR_TEXT_COLORS[colorIndex],
+    placeholderColor: AVATAR_BG_COLOR,
+    placeholderTextColor: AVATAR_TEXT_COLOR,
   };
 };
 
