@@ -1,6 +1,14 @@
 import * as d3 from 'd3';
 import type { EndorsementAuthor, EndorsementRecord } from '@/services/endorsement.service';
 import type { AuthorProfile } from '@/types/authorProfile';
+import {
+  AVATAR_BG_COLOR,
+  AVATAR_TEXT_COLOR,
+  END_MARKER_ID,
+  LINK_COLOR,
+  MAX_TOOLTIP_ANECDOTE_LENGTH,
+  START_MARKER_ID,
+} from './constants';
 
 export type NetworkNode = d3.SimulationNodeDatum & {
   id: string;
@@ -27,15 +35,6 @@ export type NetworkLink = d3.SimulationLinkDatum<NetworkNode> & {
   endorserName: string;
   isReciprocal: boolean;
 };
-
-const AVATAR_BG_COLOR = '#ffffff';
-const AVATAR_TEXT_COLOR = '#374151';
-
-const MAX_TOOLTIP_ANECDOTE_LENGTH = 140;
-
-export const LINK_COLOR = '#94a3b8';
-export const END_MARKER_ID = 'arrow-end';
-export const START_MARKER_ID = 'arrow-start';
 
 const getInitials = (name: string) => {
   const parts = name.trim().split(' ').filter(Boolean);
