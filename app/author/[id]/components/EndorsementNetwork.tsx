@@ -12,44 +12,23 @@ import {
 import { formatTimestamp } from '@/utils/date';
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/utils/styles';
-
-type NetworkNode = d3.SimulationNodeDatum & {
-  id: string;
-  authorId: number;
-  userId?: number;
-  label: string;
-  isCurrentUser: boolean;
-  depth: number;
-  clusterAnchorId?: number;
-  endorsementsCount: number;
-  endorsementsReceivedCount: number;
-  profileUrl: string;
-  imageUrl?: string | null;
-  initials: string;
-  placeholderColor: string;
-  placeholderTextColor: string;
-};
-
-type NetworkLink = d3.SimulationLinkDatum<NetworkNode> & {
-  id: string;
-  qualifier?: string;
-  anecdote?: string;
-  createdDate: string;
-  endorserName: string;
-  isReciprocal: boolean;
-};
+import {
+  END_MARKER_ID,
+  LINK_COLOR,
+  START_MARKER_ID,
+  appendArrowMarkers,
+  buildNetworkGraphData,
+  getAnecdoteTooltipLine,
+  getTrimmedLinkCoordinates,
+  type NetworkLink,
+  type NetworkNode,
+} from './EndorsementNetwork.utils';
 
 type TooltipState = {
   x: number;
   y: number;
   title: string;
   lines: string[];
-};
-
-type MarkerDatum = {
-  id: string;
-  color: string;
-  position: 'start' | 'end';
 };
 
 interface EndorsementNetworkProps {
@@ -60,46 +39,8 @@ interface EndorsementNetworkProps {
   showSummary?: boolean;
 }
 
-const AVATAR_BG_COLORS = [
-  '#e0f2fe',
-  '#dcfce7',
-  '#fef9c3',
-  '#ffedd5',
-  '#ffe4e6',
-  '#e0e7ff',
-  '#cffafe',
-];
-
-const AVATAR_TEXT_COLORS = [
-  '#0f172a',
-  '#166534',
-  '#92400e',
-  '#9a3412',
-  '#9f1239',
-  '#1e1b4b',
-  '#155e75',
-];
-
 const TOOLTIP_WIDTH = 260;
 const TOOLTIP_HEIGHT = 120;
-
-const getInitials = (name: string) => {
-  const parts = name.trim().split(' ').filter(Boolean);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-};
-
-const getColorIndex = (value: string) => {
-  let hash = 0;
-  for (let i = 0; i < value.length; i += 1) {
-    hash = value.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return Math.abs(hash) % AVATAR_BG_COLORS.length;
-};
-
-const getMarkerId = (color: string, position: 'start' | 'end') =>
-  `arrow-${position}-${color.replace(/[^a-zA-Z0-9]/g, '')}`;
 
 export default function EndorsementNetwork({
   endorsements,
@@ -200,182 +141,16 @@ export default function EndorsementNetwork({
     [collapseEndorserNetwork, expandEndorserNetwork, expandedByAuthorId]
   );
 
-  const { nodes, links, linkBySourceId, uniqueEndorserCount } = useMemo(() => {
-    const nodeMap = new Map<number, NetworkNode>();
-    const linkMap: Record<string, NetworkLink> = {};
-
-    const currentLabel =
-      currentAuthor.fullName?.trim() ||
-      `${currentAuthor.firstName || ''} ${currentAuthor.lastName || ''}`.trim() ||
-      'Current user';
-    const currentProfileUrl = currentAuthor.profileUrl || `/author/${currentAuthor.id}`;
-    const currentColorIndex = getColorIndex(currentLabel);
-
-    const currentNode: NetworkNode = {
-      id: `author-${currentAuthor.id}`,
-      authorId: currentAuthor.id,
-      userId: currentAuthor.userId,
-      label: currentLabel,
-      isCurrentUser: true,
-      depth: 0,
-      clusterAnchorId: undefined,
-      endorsementsCount: endorsements.length,
-      endorsementsReceivedCount: centerEndorsements,
-      profileUrl: currentProfileUrl,
-      imageUrl: currentAuthor.profileImage || null,
-      initials: getInitials(currentLabel),
-      placeholderColor: AVATAR_BG_COLORS[currentColorIndex],
-      placeholderTextColor: AVATAR_TEXT_COLORS[currentColorIndex],
-    };
-
-    nodeMap.set(currentAuthor.id, currentNode);
-
-    const links: NetworkLink[] = [];
-    const expandedEntries = Object.entries(expandedByAuthorId).flatMap(
-      ([targetAuthorId, expandedEndorsements]) =>
-        expandedEndorsements.map((endorsement) => ({
-          endorsement,
-          targetAuthorId: Number(targetAuthorId),
-        }))
-    );
-
-    for (const endorsement of endorsements) {
-      const author = endorsement.endorserAuthor;
-      if (!author?.id) continue;
-
-      const nodeId = `author-${author.id}`;
-      const endorsedByCount = endorsement.endorserInDegree ?? 0;
-      const isExpandedHub = Boolean(expandedByAuthorId[author.id]);
-      const existingNode = nodeMap.get(author.id);
-      if (existingNode) {
-        existingNode.endorsementsCount += 1;
-        existingNode.endorsementsReceivedCount = Math.max(
-          existingNode.endorsementsReceivedCount,
-          endorsedByCount
-        );
-        if (isExpandedHub) {
-          existingNode.clusterAnchorId = author.id;
-        }
-      } else {
-        const label =
-          `${author.firstName || ''} ${author.lastName || ''}`.trim() || 'Unknown author';
-        const colorIndex = getColorIndex(label);
-        nodeMap.set(author.id, {
-          id: nodeId,
-          authorId: author.id,
-          userId: endorsement.endorserUser,
-          label,
-          isCurrentUser: false,
-          depth: 1,
-          clusterAnchorId: isExpandedHub ? author.id : undefined,
-          endorsementsCount: 1,
-          endorsementsReceivedCount: endorsedByCount,
-          profileUrl: `/author/${author.id}`,
-          imageUrl: author.profileImage || null,
-          initials: getInitials(label),
-          placeholderColor: AVATAR_BG_COLORS[colorIndex],
-          placeholderTextColor: AVATAR_TEXT_COLORS[colorIndex],
-        });
-      }
-
-      const endorserName =
-        `${author.firstName || ''} ${author.lastName || ''}`.trim() || 'Unknown author';
-
-      const link: NetworkLink = {
-        id: `endorsement-${endorsement.id}`,
-        source: nodeId,
-        target: currentNode.id,
-        qualifier: endorsement.qualifier,
-        anecdote: endorsement.anecdote,
-        createdDate: endorsement.createdDate,
-        endorserName,
-        isReciprocal: endorsement.isReciprocal ?? false,
-      };
-
-      links.push(link);
-      linkMap[nodeId] = link;
-    }
-
-    for (const entry of expandedEntries) {
-      const { endorsement, targetAuthorId } = entry;
-      const author = endorsement.endorserAuthor;
-      if (!author?.id) continue;
-
-      const targetNodeId = `author-${targetAuthorId}`;
-      if (!nodeMap.has(targetAuthorId)) {
-        continue;
-      }
-
-      const sourceNodeId = `author-${author.id}`;
-      const endorsedByCount = endorsement.endorserInDegree ?? 0;
-      const existingNode = nodeMap.get(author.id);
-
-      if (existingNode) {
-        existingNode.endorsementsCount += 1;
-        existingNode.endorsementsReceivedCount = Math.max(
-          existingNode.endorsementsReceivedCount,
-          endorsedByCount
-        );
-        existingNode.depth = Math.min(existingNode.depth, 2);
-        if (existingNode.depth > 1 && !existingNode.clusterAnchorId) {
-          existingNode.clusterAnchorId = targetAuthorId;
-        }
-      } else {
-        const label =
-          `${author.firstName || ''} ${author.lastName || ''}`.trim() || 'Unknown author';
-        const colorIndex = getColorIndex(label);
-        nodeMap.set(author.id, {
-          id: sourceNodeId,
-          authorId: author.id,
-          userId: endorsement.endorserUser,
-          label,
-          isCurrentUser: false,
-          depth: 2,
-          clusterAnchorId: targetAuthorId,
-          endorsementsCount: 1,
-          endorsementsReceivedCount: endorsedByCount,
-          profileUrl: `/author/${author.id}`,
-          imageUrl: author.profileImage || null,
-          initials: getInitials(label),
-          placeholderColor: AVATAR_BG_COLORS[colorIndex],
-          placeholderTextColor: AVATAR_TEXT_COLORS[colorIndex],
-        });
-      }
-
-      const endorserName =
-        `${author.firstName || ''} ${author.lastName || ''}`.trim() || 'Unknown author';
-
-      const link: NetworkLink = {
-        id: `endorsement-${endorsement.id}`,
-        source: sourceNodeId,
-        target: targetNodeId,
-        qualifier: endorsement.qualifier,
-        anecdote: endorsement.anecdote,
-        createdDate: endorsement.createdDate,
-        endorserName,
-        isReciprocal: endorsement.isReciprocal ?? false,
-      };
-
-      links.push(link);
-
-      if (!linkMap[sourceNodeId]) {
-        linkMap[sourceNodeId] = link;
-      }
-    }
-
-    const uniqueEndorserCount = new Set(
-      endorsements
-        .map((endorsement) => endorsement.endorserAuthor?.id)
-        .filter((id): id is number => typeof id === 'number')
-    ).size;
-
-    return {
-      nodes: Array.from(nodeMap.values()),
-      links,
-      linkBySourceId: linkMap,
-      uniqueEndorserCount,
-    };
-  }, [centerEndorsements, endorsements, currentAuthor, expandedByAuthorId]);
+  const { nodes, links, linkBySourceId, uniqueEndorserCount } = useMemo(
+    () =>
+      buildNetworkGraphData({
+        endorsements,
+        currentAuthor,
+        centerEndorsements,
+        expandedByAuthorId,
+      }),
+    [centerEndorsements, currentAuthor, endorsements, expandedByAuthorId]
+  );
 
   const endorserRadiusScale = useMemo(() => {
     const counts = nodes
@@ -438,19 +213,14 @@ export default function EndorsementNetwork({
   const showLinkTooltip = useCallback(
     (event: MouseEvent, link: NetworkLink) => {
       const { x, y } = getTooltipPosition(event);
-      const relationship = getRelationshipLabel(link.qualifier);
       const lines = [
-        `Relationship: ${relationship}`,
+        `Relationship: ${getRelationshipLabel(link.qualifier)}`,
         `Endorsed: ${formatTimestamp(link.createdDate)}`,
       ];
 
-      if (link.anecdote) {
-        const anecdote = link.anecdote.trim();
-        if (anecdote) {
-          const truncated =
-            anecdote.length > 140 ? `${anecdote.slice(0, 140).trim()}...` : anecdote;
-          lines.push(`Anecdote: ${truncated}`);
-        }
+      const anecdoteLine = getAnecdoteTooltipLine(link.anecdote);
+      if (anecdoteLine) {
+        lines.push(anecdoteLine);
       }
 
       setTooltip({
@@ -476,13 +246,9 @@ export default function EndorsementNetwork({
         if (link) {
           lines.push(`Relationship: ${getRelationshipLabel(link.qualifier)}`);
           lines.push(`Endorsed: ${formatTimestamp(link.createdDate)}`);
-          if (link.anecdote) {
-            const anecdote = link.anecdote.trim();
-            if (anecdote) {
-              const truncated =
-                anecdote.length > 140 ? `${anecdote.slice(0, 140).trim()}...` : anecdote;
-              lines.push(`Anecdote: ${truncated}`);
-            }
+          const anecdoteLine = getAnecdoteTooltipLine(link.anecdote);
+          if (anecdoteLine) {
+            lines.push(anecdoteLine);
           }
         } else {
           lines.push('Endorsed you');
@@ -579,33 +345,7 @@ export default function EndorsementNetwork({
       .attr('cx', 0)
       .attr('cy', 0);
 
-    const linkColor = '#94a3b8';
-    const getLinkColor = (_link: NetworkLink) => linkColor;
-    const markerColors = Array.from(new Set(links.map((link) => getLinkColor(link))));
-    const markerData: MarkerDatum[] = markerColors.flatMap((color) => [
-      { id: getMarkerId(color, 'end'), color, position: 'end' },
-      { id: getMarkerId(color, 'start'), color, position: 'start' },
-    ]);
-
-    const markers = defs
-      .selectAll<SVGMarkerElement, MarkerDatum>('marker')
-      .data(markerData, (d: MarkerDatum) => d.id)
-      .join('marker')
-      .attr('id', (d) => d.id)
-      .attr('viewBox', '0 0 10 10')
-      .attr('markerWidth', 8)
-      .attr('markerHeight', 8)
-      .attr('refX', 10)
-      .attr('refY', 5)
-      .attr('orient', (d) => (d.position === 'end' ? 'auto' : 'auto-start-reverse'))
-      .attr('markerUnits', 'userSpaceOnUse');
-
-    markers
-      .selectAll<SVGPathElement, MarkerDatum>('path')
-      .data((d) => [d])
-      .join('path')
-      .attr('d', 'M0,0 L10,5 L0,10 L2,5 Z')
-      .attr('fill', (d) => d.color);
+    appendArrowMarkers(defs);
 
     const centerX = dimensions.width / 2;
     const centerY = dimensions.height / 2;
@@ -620,6 +360,7 @@ export default function EndorsementNetwork({
         : Math.min(220, Math.max(160, baseSpan * 0.45));
     const centerAnchorX = centerX + (expandedHubIds.length > 0 ? clusterSpacing * 0.35 : 0);
     const centerAnchorY = centerY;
+    const defaultAnchor = { x: centerAnchorX, y: centerAnchorY };
     const clusterAnchors = new Map<number, { x: number; y: number }>();
 
     expandedHubIds.forEach((id, index) => {
@@ -630,17 +371,8 @@ export default function EndorsementNetwork({
       clusterAnchors.set(id, { x, y });
     });
 
-    const getAnchor = (node: NetworkNode) => {
-      if (node.isCurrentUser) {
-        return { x: centerAnchorX, y: centerAnchorY };
-      }
-
-      if (node.clusterAnchorId && clusterAnchors.has(node.clusterAnchorId)) {
-        return clusterAnchors.get(node.clusterAnchorId) ?? { x: centerAnchorX, y: centerAnchorY };
-      }
-
-      return { x: centerAnchorX, y: centerAnchorY };
-    };
+    const getAnchor = (node: NetworkNode) =>
+      (node.clusterAnchorId && clusterAnchors.get(node.clusterAnchorId)) || defaultAnchor;
 
     nodes.forEach((node) => {
       if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) {
@@ -716,14 +448,12 @@ export default function EndorsementNetwork({
       .selectAll<SVGLineElement, NetworkLink>('line')
       .data(links, (d: NetworkLink) => d.id)
       .join('line')
-      .attr('stroke', (d) => getLinkColor(d))
+      .attr('stroke', LINK_COLOR)
       .attr('stroke-width', 2.2)
       .attr('stroke-opacity', 0.9)
       .attr('stroke-linecap', 'round')
-      .attr('marker-end', (d) => `url(#${getMarkerId(getLinkColor(d), 'end')})`)
-      .attr('marker-start', (d) =>
-        d.isReciprocal ? `url(#${getMarkerId(getLinkColor(d), 'start')})` : null
-      )
+      .attr('marker-end', `url(#${END_MARKER_ID})`)
+      .attr('marker-start', (d) => (d.isReciprocal ? `url(#${START_MARKER_ID})` : null))
       .style('cursor', 'pointer')
       .on('mousemove', (event, d) => showLinkTooltip(event, d))
       .on('mouseleave', () => setTooltip(null));
@@ -823,43 +553,15 @@ export default function EndorsementNetwork({
       .attr('class', 'node-ring');
 
     simulation.on('tick', () => {
-      linkSelection
-        .attr('x1', (d) => {
-          const source = d.source as NetworkNode;
-          const target = d.target as NetworkNode;
-          const dx = (target.x ?? 0) - (source.x ?? 0);
-          const dy = (target.y ?? 0) - (source.y ?? 0);
-          const distance = Math.hypot(dx, dy) || 1;
-          const sourceRadius = getNodeRadius(source) + 2;
-          return (source.x ?? 0) + (dx / distance) * sourceRadius;
-        })
-        .attr('y1', (d) => {
-          const source = d.source as NetworkNode;
-          const target = d.target as NetworkNode;
-          const dx = (target.x ?? 0) - (source.x ?? 0);
-          const dy = (target.y ?? 0) - (source.y ?? 0);
-          const distance = Math.hypot(dx, dy) || 1;
-          const sourceRadius = getNodeRadius(source) + 2;
-          return (source.y ?? 0) + (dy / distance) * sourceRadius;
-        })
-        .attr('x2', (d) => {
-          const source = d.source as NetworkNode;
-          const target = d.target as NetworkNode;
-          const dx = (target.x ?? 0) - (source.x ?? 0);
-          const dy = (target.y ?? 0) - (source.y ?? 0);
-          const distance = Math.hypot(dx, dy) || 1;
-          const targetRadius = getNodeRadius(target) + 2;
-          return (target.x ?? 0) - (dx / distance) * targetRadius;
-        })
-        .attr('y2', (d) => {
-          const source = d.source as NetworkNode;
-          const target = d.target as NetworkNode;
-          const dx = (target.x ?? 0) - (source.x ?? 0);
-          const dy = (target.y ?? 0) - (source.y ?? 0);
-          const distance = Math.hypot(dx, dy) || 1;
-          const targetRadius = getNodeRadius(target) + 2;
-          return (target.y ?? 0) - (dy / distance) * targetRadius;
-        });
+      linkSelection.each(function (d) {
+        const { x1, y1, x2, y2 } = getTrimmedLinkCoordinates(
+          d.source as NetworkNode,
+          d.target as NetworkNode,
+          getNodeRadius
+        );
+
+        d3.select(this).attr('x1', x1).attr('y1', y1).attr('x2', x2).attr('y2', y2);
+      });
 
       nodeSelection.attr('transform', (d) => `translate(${d.x ?? 0}, ${d.y ?? 0})`);
     });
@@ -868,7 +570,6 @@ export default function EndorsementNetwork({
       simulation.stop();
     };
   }, [
-    currentAuthor.id,
     dimensions.height,
     dimensions.width,
     getNodeRadius,
