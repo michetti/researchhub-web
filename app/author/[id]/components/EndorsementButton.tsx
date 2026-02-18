@@ -90,7 +90,7 @@ export function EndorsementButton({ userId, userFullName }: EndorsementButtonPro
     try {
       const trimmedAnecdote = anecdote.trim();
       const anecdotePayload = trimmedAnecdote.length > 0 ? trimmedAnecdote : '';
-      await updateEndorsement(selectedQualifier, anecdotePayload);
+      await updateEndorsement(selectedQualifier ?? '', anecdotePayload);
       toast.success('Endorsement updated');
       setShowQualifierModal(false);
       resetModalState();
