@@ -20,6 +20,7 @@ interface UseEndorsementNetworkSimulationParams {
   onNodeMouseMove: (event: MouseEvent, node: NetworkNode) => void;
   onNodeClick: (node: NetworkNode) => void;
   onTooltipHide: () => void;
+  expandedAuthorIds: number[];
 }
 
 const MIN_ZOOM = 0.5;
@@ -263,6 +264,7 @@ export function useEndorsementNetworkSimulation({
   onNodeMouseMove,
   onNodeClick,
   onTooltipHide,
+  expandedAuthorIds,
 }: UseEndorsementNetworkSimulationParams) {
   const positionCacheRef = useRef<Map<string, Point>>(new Map());
 
@@ -390,8 +392,22 @@ export function useEndorsementNetworkSimulation({
     appendArrowMarkers(defs);
 
     const nodeById = new Map(nodes.map((node) => [node.id, node]));
+    const expandedAuthorIdSet = new Set(expandedAuthorIds);
     const resolveEndpoint = (endpoint: string | NetworkNode) =>
       typeof endpoint === 'string' ? nodeById.get(endpoint) : endpoint;
+    const isExpandedNode = (node: NetworkNode) => expandedAuthorIdSet.has(node.authorId);
+    const getRingStroke = (node: NetworkNode, isHovered: boolean) => {
+      if (node.isCurrentUser) {
+        return '#f59e0b';
+      }
+      return isHovered || isExpandedNode(node) ? '#f97316' : '#e2e8f0';
+    };
+    const getRingWidth = (node: NetworkNode, isHovered: boolean) => {
+      if (node.isCurrentUser) {
+        return 3;
+      }
+      return isHovered || isExpandedNode(node) ? 2.6 : 1.4;
+    };
 
     const linkSelection = linkGroup
       .selectAll<SVGLineElement, NetworkLink>('line')
@@ -418,8 +434,8 @@ export function useEndorsementNetworkSimulation({
         .attr('transform', isHovered ? 'scale(1.05)' : 'scale(1)');
       selection
         .select<SVGCircleElement>('circle.node-ring')
-        .attr('stroke', isHovered ? '#f97316' : '#e2e8f0')
-        .attr('stroke-width', isHovered ? 2.6 : 1.4);
+        .attr('stroke', getRingStroke(node, isHovered))
+        .attr('stroke-width', getRingWidth(node, isHovered));
     };
 
     const nodeSelection = nodeGroup
@@ -564,8 +580,8 @@ export function useEndorsementNetworkSimulation({
       .append('circle')
       .attr('r', (d) => getNodeRadius(d))
       .attr('fill', 'none')
-      .attr('stroke', (d) => (d.isCurrentUser ? '#f59e0b' : '#e2e8f0'))
-      .attr('stroke-width', (d) => (d.isCurrentUser ? 3 : 1.4))
+      .attr('stroke', (d) => getRingStroke(d, false))
+      .attr('stroke-width', (d) => getRingWidth(d, false))
       .attr('class', 'node-ring');
 
     const renderFrame = () => {
@@ -618,6 +634,7 @@ export function useEndorsementNetworkSimulation({
     onNodeClick,
     onNodeMouseMove,
     onTooltipHide,
+    expandedAuthorIds,
     svgRef,
     zoomTransformRef,
   ]);

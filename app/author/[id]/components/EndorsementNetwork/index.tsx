@@ -145,6 +145,10 @@ export default function EndorsementNetwork({
     [expandedByAuthorId, nodes]
   );
   const hasExpandedNodes = Object.keys(expandedByAuthorId).length > 0;
+  const expandedAuthorIds = useMemo(
+    () => Object.keys(expandedByAuthorId).map((authorId) => Number(authorId)),
+    [expandedByAuthorId]
+  );
 
   const endorserRadiusScale = useMemo(() => {
     const counts = nodes
@@ -316,6 +320,7 @@ export default function EndorsementNetwork({
     onNodeMouseMove: showNodeTooltip,
     onNodeClick: toggleEndorserNetwork,
     onTooltipHide: clearTooltip,
+    expandedAuthorIds,
   });
 
   const isPartial = typeof totalCount === 'number' && endorsements.length < totalCount;
