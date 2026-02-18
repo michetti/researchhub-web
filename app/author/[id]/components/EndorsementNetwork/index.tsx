@@ -347,8 +347,10 @@ export default function EndorsementNetwork({
         <EndorsementNetworkTooltip tooltip={tooltip} />
       </div>
 
-      <div className="text-xs text-gray-500">
-        Hover for relationship details. Click a node to expand or collapse their network.{' '}
+      <div className="flex flex-col gap-2 text-xs text-gray-500 sm:flex-row sm:items-center sm:justify-between">
+        <span>
+          Hover for relationship details. Click a node to expand or collapse their network.
+        </span>
         <button
           type="button"
           disabled={isBulkExpanding || (!hasExpandedNodes && secondLevelLoadableNodes.length === 0)}
@@ -359,7 +361,7 @@ export default function EndorsementNetwork({
             }
             void loadSecondLevel();
           }}
-          className="font-medium text-gray-700 underline underline-offset-2 hover:text-gray-900 disabled:cursor-not-allowed disabled:text-gray-400"
+          className="self-start font-medium text-gray-700 underline underline-offset-2 hover:text-gray-900 disabled:cursor-not-allowed disabled:text-gray-400 sm:self-auto"
         >
           {isBulkExpanding
             ? 'Loading second degree...'
