@@ -310,8 +310,7 @@ export default function EndorsementNetwork({
       </div>
 
       <div className="text-xs text-gray-500">
-        Hover for relationship details. Click a node to expand or collapse their network. Drag nodes
-        to adjust the layout.
+        Hover for relationship details. Click a node to expand or collapse their network.
       </div>
     </div>
   );

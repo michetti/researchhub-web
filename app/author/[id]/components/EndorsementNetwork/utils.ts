@@ -270,61 +270,84 @@ export const buildNetworkGraphData = ({
     linkBySourceId[nodeId] = link;
   }
 
-  for (const [targetAuthorIdRaw, expandedEndorsements] of Object.entries(expandedByAuthorId)) {
-    const targetAuthorId = Number(targetAuthorIdRaw);
-    if (!nodeMap.has(targetAuthorId)) {
-      continue;
-    }
+  const pendingExpandedEntries = Object.entries(expandedByAuthorId).map(
+    ([targetAuthorIdRaw, expandedEndorsements]) => ({
+      targetAuthorId: Number(targetAuthorIdRaw),
+      expandedEndorsements,
+    })
+  );
 
-    const targetNodeId = `author-${targetAuthorId}`;
+  // Expanded targets can depend on other expanded targets (depth-2 -> depth-3 style expansion).
+  // Process entries in passes so child targets are not dropped due numeric object key ordering.
+  while (pendingExpandedEntries.length > 0) {
+    let progressedThisPass = false;
+    const unresolvedEntries: typeof pendingExpandedEntries = [];
 
-    for (const endorsement of expandedEndorsements) {
-      const author = endorsement.endorserAuthor;
-      if (!author?.id) {
+    for (const entry of pendingExpandedEntries) {
+      const { targetAuthorId, expandedEndorsements } = entry;
+      if (!nodeMap.has(targetAuthorId)) {
+        unresolvedEntries.push(entry);
         continue;
       }
 
-      const sourceNodeId = `author-${author.id}`;
-      const endorsedByCount = endorsement.endorserInDegree ?? 0;
-      const label = getEndorserName(author);
-      const existingNode = nodeMap.get(author.id);
+      const targetNodeId = `author-${targetAuthorId}`;
 
-      if (existingNode) {
-        updateNodeCounts(existingNode, endorsedByCount);
-        existingNode.depth = Math.min(existingNode.depth, 2);
-        if (existingNode.depth > 1 && !existingNode.clusterAnchorId) {
-          existingNode.clusterAnchorId = targetAuthorId;
+      for (const endorsement of expandedEndorsements) {
+        const author = endorsement.endorserAuthor;
+        if (!author?.id) {
+          continue;
         }
-      } else {
-        nodeMap.set(
-          author.id,
-          createNetworkNode({
-            authorId: author.id,
-            userId: endorsement.endorserUser,
-            label,
-            isCurrentUser: false,
-            depth: 2,
-            clusterAnchorId: targetAuthorId,
-            endorsementsCount: 1,
-            endorsementsReceivedCount: endorsedByCount,
-            profileUrl: `/author/${author.id}`,
-            imageUrl: author.profileImage || null,
-          })
-        );
+
+        const sourceNodeId = `author-${author.id}`;
+        const endorsedByCount = endorsement.endorserInDegree ?? 0;
+        const label = getEndorserName(author);
+        const existingNode = nodeMap.get(author.id);
+
+        if (existingNode) {
+          updateNodeCounts(existingNode, endorsedByCount);
+          existingNode.depth = Math.min(existingNode.depth, 2);
+          if (existingNode.depth > 1 && !existingNode.clusterAnchorId) {
+            existingNode.clusterAnchorId = targetAuthorId;
+          }
+        } else {
+          nodeMap.set(
+            author.id,
+            createNetworkNode({
+              authorId: author.id,
+              userId: endorsement.endorserUser,
+              label,
+              isCurrentUser: false,
+              depth: 2,
+              clusterAnchorId: targetAuthorId,
+              endorsementsCount: 1,
+              endorsementsReceivedCount: endorsedByCount,
+              profileUrl: `/author/${author.id}`,
+              imageUrl: author.profileImage || null,
+            })
+          );
+        }
+
+        const link = createNetworkLink({
+          endorsement,
+          sourceId: sourceNodeId,
+          targetId: targetNodeId,
+          endorserName: label,
+        });
+
+        links.push(link);
+        if (!linkBySourceId[sourceNodeId]) {
+          linkBySourceId[sourceNodeId] = link;
+        }
       }
 
-      const link = createNetworkLink({
-        endorsement,
-        sourceId: sourceNodeId,
-        targetId: targetNodeId,
-        endorserName: label,
-      });
-
-      links.push(link);
-      if (!linkBySourceId[sourceNodeId]) {
-        linkBySourceId[sourceNodeId] = link;
-      }
+      progressedThisPass = true;
     }
+
+    if (!progressedThisPass) {
+      break;
+    }
+
+    pendingExpandedEntries.splice(0, pendingExpandedEntries.length, ...unresolvedEntries);
   }
 
   const uniqueEndorserCount = new Set(
