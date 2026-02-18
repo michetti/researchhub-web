@@ -3,13 +3,14 @@
 import React, { useId, useState, useEffect } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Avatar } from '@/components/ui/Avatar';
+import { AuthorEndorsers } from '@/components/ui/AuthorEndorsers';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faXTwitter, faLinkedin, faGoogle, faOrcid } from '@fortawesome/free-brands-svg-icons';
 import { faBirthdayCake, faGraduationCap } from '@fortawesome/pro-light-svg-icons';
 import { toast } from 'react-hot-toast';
 import { SocialIcon } from '@/components/ui/SocialIcon';
 import { VerifiedBadge } from '@/components/ui/VerifiedBadge';
-import { formatTimeAgo, specificTimeSince } from '@/utils/date';
+import { specificTimeSince } from '@/utils/date';
 import { BaseModal } from '@/components/ui/BaseModal';
 import { AuthorProfile as AuthorProfileType } from '@/types/authorProfile';
 import { calculateProfileCompletion } from '@/utils/profileCompletion';
@@ -19,6 +20,7 @@ import { ProfileInformationForm } from '@/components/profile/About/ProfileInform
 import { ProfileInformationFormValues } from '@/components/profile/About/ProfileInformationForm/schema';
 import { useSyncOrcid } from '@/components/Orcid/lib/hooks/useSyncOrcid';
 import { ProfileEditButton } from './ProfileEditButton';
+import { EndorsementButton } from '@/app/author/[id]/components/EndorsementButton';
 
 type AuthorProfileProps = {
   author: AuthorProfileType;
@@ -142,6 +144,9 @@ const AuthorProfile: React.FC<AuthorProfileProps> = ({ author, refetchAuthorInfo
                 className="hidden sm:!flex items-center gap-2"
               />
             )}
+            {!isOwnProfile && author.userId && (
+              <EndorsementButton userId={author.userId} userFullName={author.fullName} />
+            )}
           </div>
 
           <div className="flex flex-col gap-1">
@@ -209,46 +214,53 @@ const AuthorProfile: React.FC<AuthorProfileProps> = ({ author, refetchAuthorInfo
             </div>
           )}
 
-          {/* Social Links */}
-          <div className="flex gap-3 justify-start">
-            <SocialIcon
-              icon={<FontAwesomeIcon icon={faLinkedin} className="h-6 w-6" />}
-              href={author.linkedin}
-              label="LinkedIn"
-              className={
-                author.linkedin
-                  ? '[&>svg]:text-[#0077B5] [&>svg]:hover:text-[#005582] px-0'
-                  : 'px-0'
-              }
-            />
-            <SocialIcon
-              icon={<FontAwesomeIcon icon={faGoogle} className="h-6 w-6" />}
-              href={author.googleScholar}
-              label="Google Scholar"
-              className={
-                author.googleScholar
-                  ? '[&>svg]:text-[#4285F4] [&>svg]:hover:text-[#21429F] px-0'
-                  : 'px-0'
-              }
-            />
-            <SocialIcon
-              icon={<FontAwesomeIcon icon={faOrcid} className="h-6 w-6" />}
-              href={author.isOrcidConnected ? author.orcidId : null}
-              label="ORCID"
-              className={
-                author.isOrcidConnected
-                  ? '[&>svg]:text-orcid-500 [&>svg]:hover:text-orcid-600 px-0'
-                  : 'px-0'
-              }
-            />
-            <SocialIcon
-              icon={<FontAwesomeIcon icon={faXTwitter} className="h-6 w-6" />}
-              href={author.twitter}
-              label="Twitter"
-              className={
-                author.twitter ? '[&>svg]:text-[#000] [&>svg]:hover:text-[#000] px-0' : 'px-0'
-              }
-            />
+          <div className="flex flex-col gap-3 sm:!flex-row sm:!items-center">
+            {/* Social Links */}
+            <div className="flex gap-3 justify-start">
+              <SocialIcon
+                icon={<FontAwesomeIcon icon={faLinkedin} className="h-6 w-6" />}
+                href={author.linkedin}
+                label="LinkedIn"
+                className={
+                  author.linkedin
+                    ? '[&>svg]:text-[#0077B5] [&>svg]:hover:text-[#005582] px-0'
+                    : 'px-0'
+                }
+              />
+              <SocialIcon
+                icon={<FontAwesomeIcon icon={faGoogle} className="h-6 w-6" />}
+                href={author.googleScholar}
+                label="Google Scholar"
+                className={
+                  author.googleScholar
+                    ? '[&>svg]:text-[#4285F4] [&>svg]:hover:text-[#21429F] px-0'
+                    : 'px-0'
+                }
+              />
+              <SocialIcon
+                icon={<FontAwesomeIcon icon={faOrcid} className="h-6 w-6" />}
+                href={author.isOrcidConnected ? author.orcidId : null}
+                label="ORCID"
+                className={
+                  author.isOrcidConnected
+                    ? '[&>svg]:text-orcid-500 [&>svg]:hover:text-orcid-600 px-0'
+                    : 'px-0'
+                }
+              />
+              <SocialIcon
+                icon={<FontAwesomeIcon icon={faXTwitter} className="h-6 w-6" />}
+                href={author.twitter}
+                label="Twitter"
+                className={
+                  author.twitter ? '[&>svg]:text-[#000] [&>svg]:hover:text-[#000] px-0' : 'px-0'
+                }
+              />
+            </div>
+
+            {/* Endorsers Avatar Stack */}
+            <div className="flex justify-start sm:!ml-auto sm:!justify-end">
+              <AuthorEndorsers userId={author.userId} authorId={author.id} />
+            </div>
           </div>
         </div>
       </div>

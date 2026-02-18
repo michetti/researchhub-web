@@ -20,6 +20,9 @@ import { transformPublicationToFeedEntry } from '@/types/publication';
 import PinnedFundraise from './components/PinnedFundraise';
 import { OrcidSyncBanner } from '@/components/Orcid/OrcidSyncBanner';
 import { useOrcidCallback } from '@/components/Orcid/lib/hooks/useOrcidCallback';
+import type { AuthorProfile as AuthorProfileType } from '@/types/authorProfile';
+import { EndorsementsTab } from './components/EndorsementsTab';
+
 function toNumberOrNull(value: any): number | null {
   if (value === '' || value === null || value === undefined) return null;
   const num = Number(value);
@@ -91,7 +94,15 @@ const TAB_TO_CONTRIBUTION_TYPE: Record<string, ContributionType> = {
   bounties: 'BOUNTY',
 };
 
-function AuthorTabs({ authorId, userId }: { authorId: number; userId?: number }) {
+function AuthorTabs({
+  authorId,
+  userId,
+  author,
+}: {
+  authorId: number;
+  userId?: number;
+  author: AuthorProfileType;
+}) {
   const [isPending, startTransition] = useTransition();
   const tabs = [
     { id: 'contributions', label: 'Overview' },
@@ -99,11 +110,14 @@ function AuthorTabs({ authorId, userId }: { authorId: number; userId?: number })
     { id: 'peer-reviews', label: 'Peer Reviews' },
     { id: 'comments', label: 'Comments' },
     { id: 'bounties', label: 'Bounties' },
+    { id: 'endorsements', label: 'Endorsements' },
   ];
 
   const router = useRouter();
   const searchParams = useSearchParams();
-  const currentTab = searchParams.get('tab') || 'contributions';
+  const rawTab = searchParams.get('tab');
+  const normalizedTab = rawTab === 'network' ? 'endorsements' : rawTab;
+  const currentTab = normalizedTab || 'contributions';
 
   // Get the contribution type based on the current tab
   const contributionType = TAB_TO_CONTRIBUTION_TYPE[currentTab] || 'ALL';
@@ -154,6 +168,10 @@ function AuthorTabs({ authorId, userId }: { authorId: number; userId?: number })
   };
 
   const renderTabContent = () => {
+    if (currentTab === 'endorsements') {
+      return <EndorsementsTab userId={userId} author={author} />;
+    }
+
     if (currentTab === 'publications') {
       if (publicationsError) {
         return <div>Error: {publicationsError.message}</div>;
@@ -260,8 +278,10 @@ export default function AuthorProfilePage({ params }: { params: Promise<{ id: st
   const isHubEditor = !!currentUser?.authorProfile?.isHubEditor;
   const [{ achievements, isLoading: isAchievementsLoading, error: achievementsError }] =
     useAuthorAchievements(authorId);
-  const [{ summaryStats, isLoading: isSummaryStatsLoading, error: summaryStatsError }] =
-    useAuthorSummaryStats(authorId);
+  const [
+    { summaryStats, isLoading: isSummaryStatsLoading, error: summaryStatsError },
+    refetchSummaryStats,
+  ] = useAuthorSummaryStats(authorId);
 
   if (isLoading || isUserLoading) {
     return (
@@ -327,7 +347,11 @@ export default function AuthorProfilePage({ params }: { params: Promise<{ id: st
           </Card>
         )}
       </div>
-      <AuthorTabs authorId={user.authorProfile.id} userId={user.authorProfile.userId} />
+      <AuthorTabs
+        authorId={user.authorProfile.id}
+        userId={user.authorProfile.userId}
+        author={user.authorProfile}
+      />
     </>
   );
 }

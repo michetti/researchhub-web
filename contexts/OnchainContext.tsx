@@ -56,7 +56,16 @@ const developmentConfig = createConfig({
 
 const wagmiConfig = IS_PRODUCTION ? productionConfig : developmentConfig;
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false, // Don't refetch when tab regains focus
+      refetchOnReconnect: false, // Don't refetch when network reconnects
+      retry: 1, // Only retry failed requests once
+      staleTime: 5 * 60 * 1000, // Consider data fresh for 5 minutes
+    },
+  },
+});
 
 interface OnchainProviderProps {
   children: ReactNode;
