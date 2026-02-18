@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, useMemo, type ReactNode } from 'react';
+import { FC, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { EndorsementRecord } from '@/services/endorsement.service';
 import { useEndorsementQualifiers } from '@/hooks/useEndorsements';
 import { cn } from '@/utils/styles';
@@ -46,6 +46,10 @@ export const EndorsementFeedItem: FC<EndorsementFeedItemProps> = ({
   const { qualifiers: availableQualifiers } = useEndorsementQualifiers();
   const feedAuthor = useMemo(() => toFeedAuthor(endorsement), [endorsement]);
   const authorName = feedAuthor?.fullName || 'Unknown author';
+  const anecdoteText = endorsement.anecdote?.trim() ?? '';
+  const [isAnecdoteExpanded, setIsAnecdoteExpanded] = useState(false);
+  const [canExpandAnecdote, setCanExpandAnecdote] = useState(false);
+  const anecdotePreviewRef = useRef<HTMLParagraphElement | null>(null);
 
   const qualifierLabelMap = useMemo(
     () =>
@@ -56,6 +60,44 @@ export const EndorsementFeedItem: FC<EndorsementFeedItemProps> = ({
     [availableQualifiers]
   );
   const actionText = formatEndorsementActionText(endorsement.qualifier, qualifierLabelMap);
+
+  useEffect(() => {
+    setIsAnecdoteExpanded(false);
+  }, [endorsement.id, anecdoteText]);
+
+  useEffect(() => {
+    if (!anecdoteText) {
+      setCanExpandAnecdote(false);
+      return;
+    }
+
+    if (isAnecdoteExpanded) {
+      return;
+    }
+
+    const previewElement = anecdotePreviewRef.current;
+    if (!previewElement) {
+      return;
+    }
+
+    const updateCanExpand = () => {
+      setCanExpandAnecdote(previewElement.scrollWidth > previewElement.clientWidth + 1);
+    };
+
+    updateCanExpand();
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(updateCanExpand);
+      resizeObserver.observe(previewElement);
+    }
+    window.addEventListener('resize', updateCanExpand);
+
+    return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener('resize', updateCanExpand);
+    };
+  }, [anecdoteText, isAnecdoteExpanded]);
 
   return (
     <div
@@ -98,9 +140,38 @@ export const EndorsementFeedItem: FC<EndorsementFeedItemProps> = ({
         </div>
       </div>
 
-      {endorsement.anecdote && (
+      {anecdoteText && (
         <blockquote className="mt-2 rounded-r-lg border-l-4 border-gray-300 bg-gray-50 px-4 py-3 text-sm italic text-gray-700">
-          "{endorsement.anecdote}"
+          {isAnecdoteExpanded ? (
+            <>
+              <p className="break-words">"{anecdoteText}"</p>
+              <button
+                type="button"
+                onClick={() => setIsAnecdoteExpanded(false)}
+                className="mt-2 text-xs not-italic font-medium text-blue-600 hover:text-blue-700"
+              >
+                see less
+              </button>
+            </>
+          ) : (
+            <div className="relative">
+              <p
+                ref={anecdotePreviewRef}
+                className="overflow-hidden whitespace-nowrap pr-[5.5rem] text-ellipsis"
+              >
+                "{anecdoteText}"
+              </p>
+              {canExpandAnecdote && (
+                <button
+                  type="button"
+                  onClick={() => setIsAnecdoteExpanded(true)}
+                  className="absolute right-0 top-0 bg-gray-50 pl-2 text-xs not-italic font-medium text-blue-600 hover:text-blue-700"
+                >
+                  + see more
+                </button>
+              )}
+            </div>
+          )}
         </blockquote>
       )}
     </div>
