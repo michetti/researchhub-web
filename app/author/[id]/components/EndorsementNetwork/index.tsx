@@ -39,6 +39,7 @@ export default function EndorsementNetwork({
   const zoomTransformRef = useRef<d3.ZoomTransform>(d3.zoomIdentity);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [tooltip, setTooltip] = useState<EndorsementNetworkTooltipState | null>(null);
+  const [isBulkExpanding, setIsBulkExpanding] = useState(false);
   const [expandedByAuthorId, setExpandedByAuthorId] = useState<Record<number, EndorsementRecord[]>>(
     {}
   );
@@ -131,6 +132,19 @@ export default function EndorsementNetwork({
     centerEndorsements,
     expandedByAuthorId,
   });
+
+  const secondLevelLoadableNodes = useMemo(
+    () =>
+      nodes.filter(
+        (node) =>
+          !node.isCurrentUser &&
+          node.depth === 1 &&
+          Boolean(node.userId) &&
+          !expandedByAuthorId[node.authorId]
+      ),
+    [expandedByAuthorId, nodes]
+  );
+  const hasExpandedNodes = Object.keys(expandedByAuthorId).length > 0;
 
   const endorserRadiusScale = useMemo(() => {
     const counts = nodes
@@ -266,6 +280,30 @@ export default function EndorsementNetwork({
     setTooltip(null);
   }, []);
 
+  const loadSecondLevel = useCallback(async () => {
+    if (isBulkExpanding || secondLevelLoadableNodes.length === 0) {
+      return;
+    }
+
+    setTooltip(null);
+    setIsBulkExpanding(true);
+    try {
+      for (const node of secondLevelLoadableNodes) {
+        if (expandingAuthorIdsRef.current.has(node.authorId)) {
+          continue;
+        }
+        await expandEndorserNetwork(node);
+      }
+    } finally {
+      setIsBulkExpanding(false);
+    }
+  }, [expandEndorserNetwork, isBulkExpanding, secondLevelLoadableNodes]);
+
+  const resetToFirstDegree = useCallback(() => {
+    setTooltip(null);
+    setExpandedByAuthorId({});
+  }, []);
+
   useEndorsementNetworkSimulation({
     svgRef,
     containerRef,
@@ -310,7 +348,27 @@ export default function EndorsementNetwork({
       </div>
 
       <div className="text-xs text-gray-500">
-        Hover for relationship details. Click a node to expand or collapse their network.
+        Hover for relationship details. Click a node to expand or collapse their network.{' '}
+        <button
+          type="button"
+          disabled={isBulkExpanding || (!hasExpandedNodes && secondLevelLoadableNodes.length === 0)}
+          onClick={() => {
+            if (hasExpandedNodes) {
+              resetToFirstDegree();
+              return;
+            }
+            void loadSecondLevel();
+          }}
+          className="font-medium text-gray-700 underline underline-offset-2 hover:text-gray-900 disabled:cursor-not-allowed disabled:text-gray-400"
+        >
+          {isBulkExpanding
+            ? 'Loading second degree...'
+            : hasExpandedNodes
+              ? 'Reset graph'
+              : secondLevelLoadableNodes.length > 0
+                ? 'Load second degree'
+                : 'Second degree loaded'}
+        </button>
       </div>
     </div>
   );

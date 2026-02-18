@@ -311,6 +311,7 @@ export function useEndorsementNetworkSimulation({
       positionCacheRef.current.set(node.id, { x: node.x ?? anchor.x, y: node.y ?? anchor.y });
     }
 
+    let isDisposed = false;
     const svg = d3.select<SVGSVGElement, unknown>(svgRef.current);
     svg.selectAll('*').remove();
     svg.attr('viewBox', `0 0 ${dimensions.width} ${dimensions.height}`);
@@ -352,16 +353,25 @@ export function useEndorsementNetworkSimulation({
 
     svg.call(zoomBehavior);
     svg.call(zoomBehavior.transform, previousTransform);
-    const fitTransform = getZoomToFitTransform(nodes, dimensions, getNodeRadius);
-    if (shouldAnimateZoom(previousTransform, fitTransform)) {
-      svg
-        .transition()
-        .duration(ZOOM_FIT_ANIMATION_MS)
-        .ease(d3.easeCubicOut)
-        .call(zoomBehavior.transform, fitTransform);
-    } else {
-      svg.call(zoomBehavior.transform, fitTransform);
-    }
+    const applyZoomToFit = (duration = ZOOM_FIT_ANIMATION_MS) => {
+      if (isDisposed) {
+        return;
+      }
+
+      const currentTransform = zoomTransformRef.current ?? previousTransform;
+      const fitTransform = getZoomToFitTransform(nodes, dimensions, getNodeRadius);
+      if (shouldAnimateZoom(currentTransform, fitTransform)) {
+        svg
+          .transition()
+          .duration(duration)
+          .ease(d3.easeCubicOut)
+          .call(zoomBehavior.transform, fitTransform);
+      } else {
+        svg.call(zoomBehavior.transform, fitTransform);
+      }
+    };
+
+    applyZoomToFit();
 
     const clipPaths = defs
       .selectAll<SVGClipPathElement, NetworkNode>('clipPath')
@@ -586,9 +596,14 @@ export function useEndorsementNetworkSimulation({
     };
 
     simulation.on('tick', renderFrame);
+    simulation.on('end', () => {
+      // Run a final fit after forces settle to avoid off-center framing.
+      applyZoomToFit(260);
+    });
     renderFrame();
 
     return () => {
+      isDisposed = true;
       simulation.stop();
       svg.interrupt();
     };
