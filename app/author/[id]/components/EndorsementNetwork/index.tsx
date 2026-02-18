@@ -12,7 +12,7 @@ import {
 import { formatTimestamp } from '@/utils/date';
 import { useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/utils/styles';
-import { getAnecdoteTooltipLine, type NetworkLink, type NetworkNode } from './utils';
+import { getAnecdotePreviewText, type NetworkNode } from './utils';
 import { TOOLTIP_HEIGHT, TOOLTIP_WIDTH } from './constants';
 import { EndorsementNetworkTooltip, type EndorsementNetworkTooltipState } from './Tooltip';
 import { useEndorsementGraph } from './useEndorsementGraph';
@@ -191,76 +191,106 @@ export default function EndorsementNetwork({
   );
 
   const getTooltipPosition = useCallback(
-    (event: MouseEvent) => {
-      if (!containerRef.current) {
-        return { x: 0, y: 0 };
-      }
-      const [pointerX, pointerY] = d3.pointer(event, containerRef.current);
+    (
+      graphX: number,
+      graphY: number,
+      anchorRadius = 0,
+      preferredSide?: EndorsementNetworkTooltipState['side']
+    ): Pick<EndorsementNetworkTooltipState, 'x' | 'y' | 'anchorY' | 'side'> => {
       const padding = 12;
+      const horizontalOffset = anchorRadius + 24;
+      const transform = zoomTransformRef.current ?? d3.zoomIdentity;
+      const screenX = transform.applyX(graphX);
+      const screenY = transform.applyY(graphY);
+      const centerX = dimensions.width / 2;
+      const leftCandidateX = screenX - TOOLTIP_WIDTH - horizontalOffset;
+      const rightCandidateX = screenX + horizontalOffset;
+      const minX = padding;
       const maxX = Math.max(padding, dimensions.width - TOOLTIP_WIDTH - padding);
+      const canPlaceLeft = leftCandidateX >= minX;
+      const canPlaceRight = rightCandidateX <= maxX;
+
+      let side: EndorsementNetworkTooltipState['side'] =
+        preferredSide ?? (screenX < centerX ? 'left' : 'right');
+      if (side === 'left' && !canPlaceLeft && canPlaceRight) {
+        side = 'right';
+      } else if (side === 'right' && !canPlaceRight && canPlaceLeft) {
+        side = 'left';
+      }
+
+      const preferredX = side === 'left' ? leftCandidateX : rightCandidateX;
+      const preferredY = screenY - TOOLTIP_HEIGHT * 0.5;
       const maxY = Math.max(padding, dimensions.height - TOOLTIP_HEIGHT - padding);
 
       return {
-        x: Math.min(maxX, Math.max(padding, pointerX + padding)),
-        y: Math.min(maxY, Math.max(padding, pointerY + padding)),
+        x: Math.min(maxX, Math.max(minX, preferredX)),
+        y: Math.min(maxY, Math.max(padding, preferredY)),
+        anchorY: screenY,
+        side,
       };
     },
     [dimensions.height, dimensions.width]
   );
 
-  const showLinkTooltip = useCallback(
-    (event: MouseEvent, link: NetworkLink) => {
-      const { x, y } = getTooltipPosition(event);
-      const lines = [
-        `Relationship: ${getRelationshipLabel(link.qualifier)}`,
-        `Endorsed: ${formatTimestamp(link.createdDate)}`,
-      ];
-
-      const anecdoteLine = getAnecdoteTooltipLine(link.anecdote);
-      if (anecdoteLine) {
-        lines.push(anecdoteLine);
-      }
-
-      setTooltip({
-        x,
-        y,
-        title: `${link.endorserName} endorsed ${currentAuthor.fullName || 'this profile'}`,
-        lines,
-      });
-    },
-    [currentAuthor.fullName, getRelationshipLabel, getTooltipPosition]
-  );
-
   const showNodeTooltip = useCallback(
-    (event: MouseEvent, node: NetworkNode) => {
-      const { x, y } = getTooltipPosition(event);
-      const lines: string[] = [];
+    (_event: MouseEvent, node: NetworkNode) => {
+      const nodeX = Number.isFinite(node.x) ? (node.x as number) : dimensions.width / 2;
+      const nodeY = Number.isFinite(node.y) ? (node.y as number) : dimensions.height / 2;
+      const { x, y, anchorY, side } = getTooltipPosition(nodeX, nodeY, getNodeRadius(node));
 
       if (node.isCurrentUser) {
-        lines.push(`Endorsements received: ${centerEndorsements}`);
-      } else {
-        lines.push(`Endorsed by: ${node.endorsementsReceivedCount}`);
-        const link = linkBySourceId[node.id];
-        if (link) {
-          lines.push(`Relationship: ${getRelationshipLabel(link.qualifier)}`);
-          lines.push(`Endorsed: ${formatTimestamp(link.createdDate)}`);
-          const anecdoteLine = getAnecdoteTooltipLine(link.anecdote);
-          if (anecdoteLine) {
-            lines.push(anecdoteLine);
-          }
-        } else {
-          lines.push('Endorsed you');
-        }
+        const centerTooltipPosition = getTooltipPosition(
+          nodeX,
+          nodeY,
+          getNodeRadius(node),
+          'right'
+        );
+        setTooltip({
+          x: centerTooltipPosition.x,
+          y: centerTooltipPosition.y,
+          anchorY: centerTooltipPosition.anchorY,
+          side: centerTooltipPosition.side,
+          title: node.label,
+          subtitle: `received ${centerEndorsements} endorsements.`,
+        });
+        return;
       }
 
-      setTooltip({
-        x,
-        y,
-        title: node.label,
-        lines,
-      });
+      const link = linkBySourceId[node.id];
+      if (link) {
+        const relationship = getRelationshipLabel(link.qualifier);
+        const endorsedAt = formatTimestamp(link.createdDate);
+        setTooltip({
+          x,
+          y,
+          anchorY,
+          side,
+          title: node.label,
+          subtitle: `endorsed as ${relationship}, ${endorsedAt}.`,
+          detail: `Endorsed by: ${node.endorsementsReceivedCount}`,
+          anecdote: getAnecdotePreviewText(link.anecdote),
+        });
+      } else {
+        setTooltip({
+          x,
+          y,
+          anchorY,
+          side,
+          title: node.label,
+          subtitle: 'endorsed you.',
+          detail: `Endorsed by: ${node.endorsementsReceivedCount}`,
+        });
+      }
     },
-    [centerEndorsements, getRelationshipLabel, getTooltipPosition, linkBySourceId]
+    [
+      centerEndorsements,
+      dimensions.height,
+      dimensions.width,
+      getRelationshipLabel,
+      getTooltipPosition,
+      getNodeRadius,
+      linkBySourceId,
+    ]
   );
 
   useEffect(() => {
@@ -316,7 +346,6 @@ export default function EndorsementNetwork({
     nodes,
     links,
     getNodeRadius,
-    onLinkMouseMove: showLinkTooltip,
     onNodeMouseMove: showNodeTooltip,
     onNodeClick: toggleEndorserNetwork,
     onTooltipHide: clearTooltip,

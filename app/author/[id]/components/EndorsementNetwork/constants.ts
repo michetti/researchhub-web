@@ -7,5 +7,3 @@ export const START_MARKER_ID = 'arrow-start';
 
 export const AVATAR_BG_COLOR = '#ffffff';
 export const AVATAR_TEXT_COLOR = '#374151';
-
-export const MAX_TOOLTIP_ANECDOTE_LENGTH = 140;

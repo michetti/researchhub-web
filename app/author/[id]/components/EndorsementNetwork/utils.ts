@@ -6,7 +6,6 @@ import {
   AVATAR_TEXT_COLOR,
   END_MARKER_ID,
   LINK_COLOR,
-  MAX_TOOLTIP_ANECDOTE_LENGTH,
   START_MARKER_ID,
 } from './constants';
 
@@ -122,18 +121,12 @@ const createNetworkLink = ({
   isReciprocal: endorsement.isReciprocal ?? false,
 });
 
-export const getAnecdoteTooltipLine = (anecdote?: string) => {
+export const getAnecdotePreviewText = (anecdote?: string) => {
   const trimmedAnecdote = anecdote?.trim();
   if (!trimmedAnecdote) {
     return null;
   }
-
-  const truncatedAnecdote =
-    trimmedAnecdote.length > MAX_TOOLTIP_ANECDOTE_LENGTH
-      ? `${trimmedAnecdote.slice(0, MAX_TOOLTIP_ANECDOTE_LENGTH).trim()}...`
-      : trimmedAnecdote;
-
-  return `Anecdote: ${truncatedAnecdote}`;
+  return trimmedAnecdote;
 };
 
 export const appendArrowMarkers = (

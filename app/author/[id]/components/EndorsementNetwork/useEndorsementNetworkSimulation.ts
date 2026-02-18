@@ -16,7 +16,6 @@ interface UseEndorsementNetworkSimulationParams {
   nodes: NetworkNode[];
   links: NetworkLink[];
   getNodeRadius: (node: NetworkNode) => number;
-  onLinkMouseMove: (event: MouseEvent, link: NetworkLink) => void;
   onNodeMouseMove: (event: MouseEvent, node: NetworkNode) => void;
   onNodeClick: (node: NetworkNode) => void;
   onTooltipHide: () => void;
@@ -260,7 +259,6 @@ export function useEndorsementNetworkSimulation({
   nodes,
   links,
   getNodeRadius,
-  onLinkMouseMove,
   onNodeMouseMove,
   onNodeClick,
   onTooltipHide,
@@ -418,10 +416,7 @@ export function useEndorsementNetworkSimulation({
       .attr('stroke-opacity', 0.9)
       .attr('stroke-linecap', 'round')
       .attr('marker-end', `url(#${END_MARKER_ID})`)
-      .attr('marker-start', (d) => (d.isReciprocal ? `url(#${START_MARKER_ID})` : null))
-      .style('cursor', 'pointer')
-      .on('mousemove', (event, d) => onLinkMouseMove(event, d))
-      .on('mouseleave', () => onTooltipHide());
+      .attr('marker-start', (d) => (d.isReciprocal ? `url(#${START_MARKER_ID})` : null));
 
     const applyHoverState = (element: SVGGElement, node: NetworkNode, isHovered: boolean) => {
       if (node.isCurrentUser) {
@@ -448,8 +443,8 @@ export function useEndorsementNetworkSimulation({
       })
       .on('mouseenter', (event, d) => {
         applyHoverState(event.currentTarget as SVGGElement, d, true);
+        onNodeMouseMove(event, d);
       })
-      .on('mousemove', (event, d) => onNodeMouseMove(event, d))
       .on('mouseleave', (event, d) => {
         applyHoverState(event.currentTarget as SVGGElement, d, false);
         onTooltipHide();
@@ -630,7 +625,6 @@ export function useEndorsementNetworkSimulation({
     getNodeRadius,
     links,
     nodes,
-    onLinkMouseMove,
     onNodeClick,
     onNodeMouseMove,
     onTooltipHide,
